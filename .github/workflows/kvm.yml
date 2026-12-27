@@ -1,0 +1,38 @@
+name: kvm-98432
+
+on: [push, workflow_dispatch]
+
+jobs:
+  kvm:
+    runs-on: ubuntu-latest
+    timeout-minutes: 200
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install QEMU
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq qemu-system-x86
+
+      - name: KVM check
+        run: |
+          ls -la /dev/kvm
+          test -w /dev/kvm && echo KVM-OK
+          nproc
+          free -g | head -2
+
+      - name: Run vulnerable kernel (det)
+        run: bash run.sh 6.6.158-amp det det-vuln 1500 || true
+
+      - name: Run fixed kernel (det)
+        run: bash run.sh 6.6.158-fixed-amp det det-fixed 1500 || true
+
+      - name: Summary
+        if: always()
+        run: |
+          echo "== summary =="
+          grep -h -E "RESULT|BUG: KASAN|kasan_hits|PHASE .* END" evidence/*.log | head -60
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidence
+          path: evidence/
